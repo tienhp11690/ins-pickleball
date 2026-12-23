@@ -127,7 +127,6 @@ function renderChrome() {
   const isAuthScreen = path === '/login' || (!me && !isPublicInvitePath(path));
 
   const existingMain = document.getElementById('view-container');
-  const mainHtml = existingMain ? existingMain.innerHTML : '';
 
   app.innerHTML = `
     <div class="app-shell">
@@ -238,9 +237,15 @@ function renderChrome() {
           : ''
       }
 
-      <main class="main-content-focused" id="view-container">${mainHtml}</main>
+      <main class="main-content-focused" id="view-container"></main>
     </div>
   `;
+
+  // Preserve the live <main id="view-container"> DOM node so active views calling
+  // refreshBootstrap() before re-rendering never write into a detached element!
+  if (existingMain) {
+    document.getElementById('view-container')?.replaceWith(existingMain);
+  }
 
   document.getElementById('btn-open-drawer')?.addEventListener('click', () => setDrawerOpen(true));
   document.getElementById('btn-close-drawer')?.addEventListener('click', () => setDrawerOpen(false));

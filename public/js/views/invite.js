@@ -41,10 +41,11 @@ export async function renderInviteView(container, ctx, token) {
   let lastJoinedName = '';
 
   const draw = () => {
+    const viewEl = document.getElementById('view-container') || container;
     const ev = events.find((e) => e.id === selectedEventId) || events[0];
 
     if (!ev) {
-      container.innerHTML = `
+      viewEl.innerHTML = `
         <div class="game-lobby-wrap">
           ${renderEmptyCourtState({
             title: 'Tuần này chưa có buổi chơi nào đang mở',
@@ -57,7 +58,7 @@ export async function renderInviteView(container, ctx, token) {
       return;
     }
 
-    container.innerHTML = `
+    viewEl.innerHTML = `
       <div class="game-lobby-wrap">
         ${
           events.length > 1
@@ -88,7 +89,7 @@ export async function renderInviteView(container, ctx, token) {
       </div>
     `;
 
-    container.querySelectorAll('[data-pick-ev]').forEach((btn) => {
+    viewEl.querySelectorAll('[data-pick-ev]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedEventId = Number(btn.dataset.pickEv);
         lastJoinedName = '';
@@ -158,7 +159,7 @@ export async function renderInviteView(container, ctx, token) {
     };
 
     document.getElementById('btn-arena-join-cta')?.addEventListener('click', handleInviteJoinClick);
-    container.querySelectorAll('[data-arena-join]').forEach((btn) => {
+    viewEl.querySelectorAll('[data-arena-join]').forEach((btn) => {
       btn.addEventListener('click', handleInviteJoinClick);
     });
 
@@ -181,7 +182,7 @@ export async function renderInviteView(container, ctx, token) {
     });
 
     const allPlayers = [...(ev.participants || []), ...(ev.guests || [])];
-    container.querySelectorAll('[data-preview-player]').forEach((el) => {
+    viewEl.querySelectorAll('[data-preview-player]').forEach((el) => {
       el.addEventListener('click', () => {
         const regId = Number(el.dataset.previewPlayer);
         const found = allPlayers.find((p) => p.registration_id === regId);
