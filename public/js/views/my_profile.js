@@ -54,7 +54,7 @@ export async function renderMyProfileView(container, ctx) {
               <h1 style="margin:0;font-size:21px;font-weight:800">${esc(me.full_name)}</h1>
               ${renderGenderPill(me.gender)}
               ${me.role === 'admin' ? '<span class="badge badge-admin">Admin</span>' : ''}
-              <span class="badge badge-confirmed">✉️ Supabase Magic Link</span>
+              ${me.pin_enabled ? '<span class="badge badge-confirmed">🔐 Đã bật mã PIN</span>' : '<span class="badge badge-closed">Chưa đặt mã PIN</span>'}
             </div>
             <div class="text-sm text-muted">
               ${esc(me.department || 'Bộ phận Giải pháp Bảo hiểm')}
@@ -235,30 +235,31 @@ export async function renderMyProfileView(container, ctx) {
       </div>
 
       <div class="card">
-        <h3 class="card-title mb-12">🔐 Đăng nhập & Bảo mật (Supabase Auth)</h3>
+        <h3 class="card-title mb-12">🔐 Mã PIN đăng nhập & Bảo mật</h3>
         <div class="callout callout-info text-xs mb-12">
-          Tài khoản của bạn được xác thực không mật khẩu qua <strong>Supabase Email Magic Link</strong>. Mã PIN cũ đã được thay thế để đảm bảo bảo mật tốt hơn.
+          Tài khoản dùng <strong>Email / Hồ sơ + Mã PIN</strong> xác thực trực tiếp qua <strong>Supabase Auth</strong> (không bị giới hạn gửi email). Mã PIN được băm an toàn bằng bcrypt.
         </div>
-        <div class="bank-info-list mb-12">
-          <div class="bank-row">
-            <div>
-              <div class="bank-row-label">Email đăng nhập</div>
-              <div class="bank-row-val">${esc(me.email || 'Chưa cập nhật')}</div>
+        <form id="form-my-pin" class="form-grid mb-12">
+          ${
+            me.pin_enabled
+              ? `<div class="field">
+                   <label for="mp-cur-pin">Mã PIN hiện tại *</label>
+                   <input id="mp-cur-pin" type="password" inputmode="numeric" maxlength="6" class="input pin-input" placeholder="••••" required />
+                 </div>`
+              : ''
+          }
+          <div class="form-grid form-grid-2">
+            <div class="field">
+              <label for="mp-new-pin">Mã PIN mới (4–6 chữ số) *</label>
+              <input id="mp-new-pin" type="password" inputmode="numeric" maxlength="6" class="input pin-input" placeholder="••••" required />
+            </div>
+            <div class="field">
+              <label for="mp-confirm-pin">Nhập lại PIN mới *</label>
+              <input id="mp-confirm-pin" type="password" inputmode="numeric" maxlength="6" class="input pin-input" placeholder="••••" required />
             </div>
           </div>
-          <div class="bank-row">
-            <div>
-              <div class="bank-row-label">Phương thức xác thực</div>
-              <div class="bank-row-val">Supabase Magic Link (Passwordless)</div>
-            </div>
-          </div>
-          <div class="bank-row">
-            <div>
-              <div class="bank-row-label">Vai trò hệ thống</div>
-              <div class="bank-row-val">${me.role === 'admin' ? 'Quản trị viên (Admin)' : 'Thành viên CLB'}</div>
-            </div>
-          </div>
-        </div>
+          <button type="submit" class="btn btn-court btn-block">${me.pin_enabled ? 'Đổi mã PIN đăng nhập' : 'Thiết lập mã PIN đăng nhập'}</button>
+        </form>
         <button type="button" class="btn btn-danger btn-block" id="btn-logout-security">Đăng xuất khỏi phiên hiện tại</button>
       </div>
     </div>
@@ -365,6 +366,29 @@ export async function renderMyProfileView(container, ctx) {
         avatar_id: selectedAvatar,
       });
       showToast(res.message || 'Đã cập nhật hồ sơ!', 'success');
+      await refreshBootstrap();
+      renderMyProfileView(container, ctx);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  document.getElementById('form-my-pin')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const currentPin = document.getElementById('mp-cur-pin')?.value.trim() || '';
+    const newPin = document.getElementById('mp-new-pin')?.value.trim() || '';
+    const confirmPin = document.getElementById('mp-confirm-pin')?.value.trim() || '';
+    if (!/^\d{4,6}$/.test(newPin)) {
+      showToast('Mã PIN mới phải gồm 4 đến 6 chữ số.', 'error');
+      return;
+    }
+    if (newPin !== confirmPin) {
+      showToast('Mã PIN nhập lại không khớp.', 'error');
+      return;
+    }
+    try {
+      const res = await api.put('/me/pin', { current_pin: currentPin, new_pin: newPin });
+      showToast(res.message || 'Đã cập nhật mã PIN!', 'success');
       await refreshBootstrap();
       renderMyProfileView(container, ctx);
     } catch (err) {

@@ -230,8 +230,8 @@ async function listMemberProfiles(sb, { includeInactive = false, labelId = null 
     birth_year: m.birth_year ?? null,
     can_self_edit: Boolean(m.can_self_edit),
     role: m.role,
-    pin_enabled: false,
-    requires_pin: false,
+    pin_enabled: Boolean(m.pin_enabled),
+    requires_pin: Boolean(m.pin_enabled) || m.role === 'admin',
     is_active: Boolean(m.is_active),
     labels: labelsByMember.get(m.id) || [],
     created_at: m.created_at,
@@ -421,8 +421,8 @@ async function getMemberProfileDetail(sb, memberId) {
     can_self_edit: canSelfEdit,
     member_self_edit_flag: Boolean(m.can_self_edit),
     role: m.role,
-    pin_enabled: false,
-    requires_pin: false,
+    pin_enabled: Boolean(m.pin_enabled),
+    requires_pin: Boolean(m.pin_enabled) || m.role === 'admin',
     is_active: Boolean(m.is_active),
     labels: labelsByMember.get(m.id) || [],
     stats: {
@@ -667,6 +667,12 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
   // Public Auth Config, Branding, Session & Bootstrap
   // =========================================================================
 
+  if (method === 'GET' && path === '/auth/login-profiles') {
+    const { data, error } = await sb.rpc('get_login_profiles');
+    throwIfSbError(error, 'Không thể tải danh sách hồ sơ thành viên.');
+    return { profiles: Array.isArray(data) ? data : [] };
+  }
+
   if (method === 'GET' && path === '/auth/config') {
     const { data: brand } = await sb.rpc('get_public_branding');
     return {
@@ -893,6 +899,19 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
     return {
       member: await getMemberProfileDetail(sb, me.id),
       message: 'Đã cập nhật hồ sơ cá nhân.',
+    };
+  }
+
+  if (method === 'PUT' && path === '/me/pin') {
+    const me = await resolveCurrentMember(sb, { required: true });
+    const { data, error } = await sb.rpc('update_my_pin', {
+      p_current_pin: String(body?.current_pin || '').trim(),
+      p_new_pin: String(body?.new_pin || '').trim(),
+    });
+    throwIfSbError(error, 'Không thể cập nhật mã PIN.');
+    return {
+      member: await getMemberProfileDetail(sb, me.id),
+      message: data?.message || 'Đã cập nhật mã PIN đăng nhập thành công!',
     };
   }
 
@@ -1411,8 +1430,12 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
     if (method === 'POST' && path === '/admin/members') {
       const role = body.role || 'member';
       const email = String(body.email || '').trim().toLowerCase();
-      if (role === 'admin' && !email) {
-        throw apiErr(400, 'Tài khoản Admin cần có Email để đăng nhập qua Supabase Magic Link.');
+      const pin = String(body.pin || '').trim();
+      if (pin && !/^\d{4,6}$/.test(pin)) {
+        throw apiErr(400, 'Mã PIN phải gồm 4 đến 6 chữ số.');
+      }
+      if (role === 'admin' && !pin) {
+        throw apiErr(400, 'Tài khoản Admin cần có mã PIN (4–6 chữ số) để đăng nhập.');
       }
       const { data, error } = await sb
         .from('members')
@@ -1437,14 +1460,25 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
           body.label_ids.map((lid) => ({ member_id: data.id, label_id: Number(lid) }))
         );
       }
-      await writeAudit(sb, admin, 'admin.member_created', 'member', data.id, { full_name: body.full_name });
-      return { id: data.id, message: `Đã thêm thành viên "${body.full_name}".` };
+      if (pin) {
+        const { error: pinErr } = await sb.rpc('admin_set_member_pin', {
+          p_member_id: data.id,
+          p_pin: pin,
+        });
+        throwIfSbError(pinErr, 'Đã tạo thành viên nhưng không thể thiết lập mã PIN.');
+      }
+      await writeAudit(sb, admin, 'admin.member_created', 'member', data.id, { full_name: body.full_name, pin_set: Boolean(pin) });
+      return { id: data.id, message: `Đã thêm thành viên "${body.full_name}"${pin ? ' kèm mã PIN đăng nhập' : ''}.` };
     }
     const amMatch = path.match(/^\/admin\/members\/(\d+)$/);
     if (amMatch && method === 'PUT') {
       const id = Number(amMatch[1]);
       const role = body.role || 'member';
       const isActive = body.is_active !== false;
+      const pin = String(body.pin || '').trim();
+      if (pin && !/^\d{4,6}$/.test(pin)) {
+        throw apiErr(400, 'Mã PIN phải gồm 4 đến 6 chữ số.');
+      }
       if (id === admin.id && (role !== 'admin' || !isActive)) {
         throw apiErr(400, 'Không thể tự hạ quyền hoặc tự khóa chính tài khoản Admin đang sử dụng.');
       }
@@ -1474,12 +1508,28 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
           );
         }
       }
-      await writeAudit(sb, admin, 'admin.member_updated', 'member', id);
-      return { message: `Đã cập nhật thành viên "${body.full_name}".` };
+      if (pin) {
+        const { error: pinErr } = await sb.rpc('admin_set_member_pin', {
+          p_member_id: id,
+          p_pin: pin,
+        });
+        throwIfSbError(pinErr, 'Không thể cập nhật mã PIN cho thành viên.');
+      }
+      await writeAudit(sb, admin, 'admin.member_updated', 'member', id, { pin_updated: Boolean(pin) });
+      return { message: `Đã cập nhật thành viên "${body.full_name}"${pin ? ' và mã PIN mới' : ''}.` };
     }
     const rpMatch = path.match(/^\/admin\/members\/(\d+)\/reset-pin$/);
     if (rpMatch && method === 'POST') {
-      throw apiErr(410, 'Mã PIN đã được thay thế bằng Supabase Email Magic Link.');
+      const id = Number(rpMatch[1]);
+      if (body?.clear_pin) {
+        const { data, error } = await sb.rpc('admin_clear_member_pin', { p_member_id: id });
+        throwIfSbError(error, 'Không thể gỡ mã PIN.');
+        return { message: data?.message || 'Đã gỡ mã PIN.' };
+      }
+      const newPin = String(body?.new_pin || '').trim();
+      const { data, error } = await sb.rpc('admin_set_member_pin', { p_member_id: id, p_pin: newPin });
+      throwIfSbError(error, 'Không thể đặt lại mã PIN.');
+      return { message: data?.message || 'Đã đặt lại mã PIN thành công.' };
     }
 
     if (method === 'GET' && path === '/admin/profile-edit-requests') {

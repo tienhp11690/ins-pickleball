@@ -2783,3 +2783,37 @@ tr:last-child td { border-bottom: none; }
     width: 102px;
   }
 }
+
+
+.auth-selected-profile {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--court-border);
+  background: var(--court-soft);
+}
+
+.login-profile-btn {
+  width: 100%;
+  cursor: pointer;
+  background: var(--surface);
+  transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+.login-profile-btn:hover {
+  border-color: var(--court);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.btn-link-subtle {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 4px 6px;
+}
+
+.btn-link-subtle:hover {
+  color: var(--court-dark);
+}

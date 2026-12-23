@@ -833,7 +833,10 @@ function openMemberModal(member, labels, reload) {
           </div>
         </div>
         <div class="form-grid form-grid-2">
-          <div class="field"><label>Email</label><input class="input" id="m-email" value="${esc(member?.email || '')}" /></div>
+          <div class="field">
+            <label>Email đăng nhập (khai báo thay thành viên)</label>
+            <input type="email" class="input" id="m-email" value="${esc(member?.email || '')}" placeholder="ten.ban@techcombank.com.vn" />
+          </div>
           <div class="field"><label>Điện thoại</label><input class="input" id="m-phone" value="${esc(member?.phone || '')}" /></div>
         </div>
         <div class="field">
@@ -858,8 +861,9 @@ function openMemberModal(member, labels, reload) {
           </div>
         </div>
         <div class="field">
-          <label>Mã PIN (bắt buộc nếu là Admin, tùy chọn cho thành viên)</label>
-          <input type="password" inputmode="numeric" maxlength="6" class="input" id="m-pin" placeholder="${isEdit ? 'Để trống nếu giữ nguyên PIN cũ' : '4-6 chữ số'}" />
+          <label>Mã PIN đăng nhập (4–6 chữ số — Admin cấp sẵn cho thành viên)</label>
+          <input type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" class="input" id="m-pin" placeholder="${isEdit ? (member.pin_enabled ? 'Đã có PIN • Để trống để giữ nguyên hoặc nhập PIN mới' : 'Chưa có PIN • Nhập 4–6 chữ số để cấp PIN') : 'VD: 1234 (4–6 chữ số)'}" />
+          <div class="text-xs text-muted" style="margin-top:4px">Thành viên chỉ cần chọn tên hồ sơ của mình (hoặc nhập Email) và gõ mã PIN này để xác nhận định danh.</div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px">
           <input type="checkbox" id="m-self-edit" ${member?.can_self_edit ? 'checked' : ''} /> Cho phép thành viên tự chỉnh sửa thông tin cá nhân

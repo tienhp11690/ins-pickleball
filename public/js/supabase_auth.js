@@ -86,6 +86,62 @@ export function buildMagicLinkRedirectUrl() {
 }
 
 /**
+ * Signs in instantly via Email + PIN or Profile ID + PIN using the `pin-auth` Edge Function.
+ * Zero SMTP emails sent; receives a real signed Supabase Auth session so all Postgres RLS policies apply.
+ */
+export async function signInWithPin({ memberId = null, email = '', pin = '' } = {}) {
+  if (!supabaseClient || !authConfigState.supabase_url || !authConfigState.supabase_publishable_key) {
+    throw new Error('Supabase Auth chưa được cấu hình.');
+  }
+  const cleanPin = String(pin || '').trim();
+  if (!/^\d{4,6}$/.test(cleanPin)) {
+    throw new Error('Mã PIN phải gồm 4 đến 6 chữ số.');
+  }
+
+  const payload = { pin: cleanPin };
+  if (memberId != null && memberId !== '') {
+    payload.member_id = Number(memberId);
+  } else {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      throw new Error('Vui lòng nhập địa chỉ email hợp lệ.');
+    }
+    payload.email = cleanEmail;
+  }
+
+  const res = await fetch(`${authConfigState.supabase_url}/functions/v1/pin-auth`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: authConfigState.supabase_publishable_key,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.error || `Đăng nhập thất bại (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+
+  if (!data?.session?.access_token || !data?.session?.refresh_token) {
+    throw new Error('Không nhận được phiên đăng nhập từ máy chủ.');
+  }
+
+  const { error: setErr } = await supabaseClient.auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+  if (setErr) {
+    throw new Error(translateSupabaseAuthError(setErr.message));
+  }
+
+  return data;
+}
+
+/**
  * Sends a passwordless Email Magic Link via Supabase Auth (`signInWithOtp`).
  */
 export async function sendMagicLink(email) {
