@@ -5,6 +5,7 @@
 import { api } from './api.js';
 import { AVATARS, renderAvatar } from './avatars.js';
 import { ICONS, triggerJoinCelebration } from './illustrations.js';
+import { signInWithPin } from './supabase_auth.js';
 import {
   esc,
   formatDateVi,
@@ -39,6 +40,12 @@ export function openTwoStepJoinModal({
     bodyHtml: `<div id="tsj-root"></div>`,
     onMount(bodyEl, closeModal) {
       const render = () => {
+        const isExistingStep = identityMode === 'member' && selectedMember;
+        const needsPinStep =
+          Boolean(isExistingStep) &&
+          !currentMe &&
+          Boolean(selectedMember.pin_enabled || selectedMember.requires_pin || selectedMember.role === 'admin');
+
         const stepperHtml = `
           <div class="join-stepper" aria-label="Tiến trình đăng ký">
             <div class="join-step-pill ${step === 1 ? 'active' : 'done'}">
@@ -47,7 +54,7 @@ export function openTwoStepJoinModal({
             </div>
             <div class="join-step-pill ${step === 2 ? 'active' : ''}">
               <span class="join-step-num">2</span>
-              <span>Nickname & Giới tính</span>
+              <span>${needsPinStep ? 'Xác nhận PIN & Tham gia' : 'Nickname & Giới tính'}</span>
             </div>
           </div>
         `;
@@ -91,7 +98,7 @@ export function openTwoStepJoinModal({
                           ${
                             already
                               ? '✓ Đã vào sân'
-                              : `${p.nickname ? `${esc(p.nickname)} • ` : ''}${gLabel}`
+                              : `${p.nickname ? `${esc(p.nickname)} • ` : ''}${gLabel}${!currentMe && (p.pin_enabled || p.requires_pin || p.role === 'admin') ? ' • 🔒 PIN' : ''}`
                           }
                         </div>
                       </div>
@@ -149,9 +156,9 @@ export function openTwoStepJoinModal({
           return;
         }
 
-        // STEP 2: Nickname + Gender -> Confirm Join
-        const isExisting = identityMode === 'member' && selectedMember;
-        const needsPin = false;
+        // STEP 2: Nickname + Gender (+ PIN verify & auto-login if not logged in) -> Confirm Join
+        const isExisting = isExistingStep;
+        const needsPin = needsPinStep;
 
         bodyEl.innerHTML = `
           ${stepperHtml}
@@ -221,16 +228,21 @@ export function openTwoStepJoinModal({
               needsPin
                 ? `
                   <div class="field">
-                    <label for="tsj-pin">Mã PIN xác minh hồ sơ (${esc(selectedMember.full_name)}) *</label>
+                    <label for="tsj-pin">🔐 Mã PIN xác nhận định danh (${esc(selectedMember.full_name)}) *</label>
                     <input
                       id="tsj-pin"
                       type="password"
                       inputmode="numeric"
+                      pattern="[0-9]{4,6}"
                       maxlength="6"
+                      autocomplete="one-time-code"
                       class="input pin-input"
                       placeholder="••••"
                       value="${esc(pinInput)}"
                     />
+                    <div class="text-xs text-muted" style="margin-top:4px">
+                      Nhập mã PIN do Admin cấp để xác nhận chính chủ, <strong>tự động đăng nhập</strong> và vào sân ngay.
+                    </div>
                     <div id="tsj-pin-err" class="field-error" style="display:none"></div>
                   </div>
                 `
@@ -251,7 +263,7 @@ export function openTwoStepJoinModal({
             <div class="btn-row mt-8" style="justify-content:space-between">
               <button type="button" class="btn btn-outline" id="tsj-back">${ICONS.arrowLeft} Quay lại</button>
               <button type="submit" class="btn btn-court" style="flex:1" id="tsj-confirm">
-                ${ICONS.paddle} Xác nhận tham gia
+                ${ICONS.paddle} ${needsPin ? 'Xác nhận PIN & Tham gia' : 'Xác nhận tham gia'}
               </button>
             </div>
           </form>
@@ -307,9 +319,11 @@ export function openTwoStepJoinModal({
           nickEl.classList.remove('input-invalid');
           nickErr.style.display = 'none';
 
-          if (needsPin && !cleanPin) {
+          if (needsPin && !/^\d{4,6}$/.test(cleanPin)) {
             pinEl.classList.add('input-invalid');
-            pinErr.textContent = 'Vui lòng nhập mã PIN để xác minh hồ sơ.';
+            pinErr.textContent = cleanPin
+              ? 'Mã PIN phải gồm 4 đến 6 chữ số.'
+              : 'Vui lòng nhập mã PIN để xác minh hồ sơ và đăng nhập.';
             pinErr.style.display = 'block';
             pinEl.focus();
             return;
@@ -321,10 +335,14 @@ export function openTwoStepJoinModal({
 
           const submitBtn = bodyEl.querySelector('#tsj-confirm');
           submitBtn.disabled = true;
+          if (needsPin) {
+            submitBtn.textContent = 'Đang xác thực PIN & đăng nhập...';
+          }
 
           try {
             let res;
             let joinedDisplayName = cleanNick;
+            let loggedInNow = false;
 
             if (!isExisting) {
               // New identity (Guest) with chosen avatar!
@@ -349,8 +367,32 @@ export function openTwoStepJoinModal({
             } else {
               // Existing pre-configured member
               joinedDisplayName = selectedMember.full_name;
+
+              // If visitor is NOT logged in and profile requires PIN -> verify PIN & sign into real Supabase Auth session first!
+              if (needsPin) {
+                await signInWithPin({ memberId: selectedMember.id, pin: cleanPin });
+                loggedInNow = true;
+                // Sync nickname & gender if updated on Step 2 (best effort when member has self-edit permission)
+                if (
+                  cleanNick !== (selectedMember.nickname || selectedMember.full_name) ||
+                  selectedGender !== (selectedMember.gender || 'male')
+                ) {
+                  await api
+                    .put('/me/profile', {
+                      full_name: selectedMember.full_name,
+                      nickname: cleanNick,
+                      gender: selectedGender,
+                      birth_year: selectedMember.birth_year ?? null,
+                      department: selectedMember.department || 'Bộ phận Giải pháp Bảo hiểm',
+                      phone: selectedMember.phone || '',
+                      email: selectedMember.email || '',
+                      avatar_id: selectedMember.avatar_id,
+                    })
+                    .catch(() => {});
+                }
+              }
+
               if (inviteToken) {
-                // Invite route never elevates admin session; safely verifies PIN when required
                 res = await api.post(`/invites/${encodeURIComponent(inviteToken)}/register`, {
                   event_id: ev.id,
                   is_guest: false,
@@ -359,11 +401,11 @@ export function openTwoStepJoinModal({
                   note: cleanNote,
                 });
               } else {
-                // Authenticated app flow: never call deprecated /auth/select-profile; register directly
-                const isNowSelf = currentMe && currentMe.id === selectedMember.id;
-                // Sync nickname & gender if user updated them on Step 2 for their own profile (when allowed)
+                // Authenticated app flow: register directly
+                const isNowSelf = (currentMe && currentMe.id === selectedMember.id) || loggedInNow;
                 if (
                   isNowSelf &&
+                  !loggedInNow &&
                   (cleanNick !== (selectedMember.nickname || selectedMember.full_name) ||
                     selectedGender !== (selectedMember.gender || 'male'))
                 ) {
@@ -388,22 +430,29 @@ export function openTwoStepJoinModal({
             }
 
             triggerJoinCelebration();
-            showToast(res.message || `Đã xác nhận ${joinedDisplayName} tham gia!`, 'success');
+            showToast(
+              loggedInNow
+                ? `Đã đăng nhập ${joinedDisplayName} và ghi tên vào sân thành công!`
+                : res.message || `Đã xác nhận ${joinedDisplayName} tham gia!`,
+              'success'
+            );
             closeModal();
             if (onSuccess) {
-              await onSuccess(res.event, joinedDisplayName);
+              await onSuccess(res.event, joinedDisplayName, { loggedIn: loggedInNow });
             }
           } catch (err) {
-            if (pinEl && pinErr && (err.status === 401 || err.status === 429)) {
+            if (pinEl && pinErr && (err.status === 401 || err.status === 403 || err.status === 429)) {
               pinEl.classList.add('input-invalid');
               pinErr.textContent = err.message;
               pinErr.style.display = 'block';
               pinEl.value = '';
+              pinInput = '';
               pinEl.focus();
             } else {
               showToast(err.message, 'error');
             }
             submitBtn.disabled = false;
+            submitBtn.innerHTML = `${ICONS.paddle} ${needsPin ? 'Xác nhận PIN & Tham gia' : 'Xác nhận tham gia'}`;
           }
         });
       };

@@ -104,8 +104,19 @@ export async function renderInviteView(container, ctx, token) {
         profiles,
         currentMe: state.me || null,
         inviteToken: token,
-        onSuccess(updatedEvent, joinedName) {
-          events = events.map((item) => (item.id === updatedEvent.id ? updatedEvent : item));
+        async onSuccess(updatedEvent, joinedName, meta = {}) {
+          if (meta?.loggedIn) {
+            // User verified PIN and signed in -> hydrate session, update topbar/drawer & refresh invite state
+            await refreshBootstrap().catch(() => {});
+            const refreshed = await api.get(`/invites/${encodeURIComponent(token)}`).catch(() => null);
+            if (refreshed?.events) {
+              events = refreshed.events;
+            } else if (updatedEvent) {
+              events = events.map((item) => (item.id === updatedEvent.id ? updatedEvent : item));
+            }
+          } else if (updatedEvent) {
+            events = events.map((item) => (item.id === updatedEvent.id ? updatedEvent : item));
+          }
           lastJoinedName = joinedName;
           draw();
         },
