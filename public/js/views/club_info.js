@@ -484,6 +484,19 @@ export async function renderClubInfoView(container, ctx) {
             <div class="field"><label>Năm sinh</label><input type="number" min="1940" max="2020" class="input" id="cm-by" placeholder="VD: 1995" /></div>
           </div>
           <div class="field"><label>Đơn vị công tác</label><input class="input" id="cm-dept" value="Bộ phận Giải pháp Bảo hiểm" /></div>
+          <div class="form-grid form-grid-2">
+            <div class="field">
+              <label>Email đăng nhập (khai báo thay thành viên)</label>
+              <input type="email" class="input" id="cm-email" placeholder="ten.ban@techcombank.com.vn" />
+            </div>
+            <div class="field">
+              <label>Mã PIN xác thực (4–6 chữ số)</label>
+              <input type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" class="input" id="cm-pin" placeholder="VD: 1234 (4–6 chữ số)" />
+            </div>
+          </div>
+          <div class="text-xs text-muted" style="margin-top:-6px">
+            Admin cấp sẵn Email & Mã PIN để thành viên chọn hồ sơ tạo sẵn và xác nhận định danh tức thì (không cần chờ Magic Link).
+          </div>
           <div class="field">
             <label>Avatar đại diện</label>
             <select class="select" id="cm-avatar">
@@ -508,12 +521,25 @@ export async function renderClubInfoView(container, ctx) {
           <label style="display:flex;align-items:center;gap:8px;font-weight:600;font-size:13.5px">
             <input type="checkbox" id="cm-selfedit" /> Cho phép thành viên tự chỉnh sửa thông tin cá nhân
           </label>
-          <button type="submit" class="btn btn-court btn-block">Lưu thành viên vào CLB</button>
+          <button type="submit" class="btn btn-court btn-block" id="btn-submit-quick-member">Lưu thành viên vào CLB</button>
         </form>
       `,
       onMount(el, close) {
+        let submitting = false;
         el.querySelector('#club-quick-add-member')?.addEventListener('submit', async (e) => {
           e.preventDefault();
+          if (submitting) return;
+          const pin = el.querySelector('#cm-pin').value.trim();
+          if (pin && !/^\d{4,6}$/.test(pin)) {
+            showToast('Mã PIN phải gồm 4 đến 6 chữ số.', 'error');
+            return;
+          }
+          const submitBtn = el.querySelector('#btn-submit-quick-member');
+          submitting = true;
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang lưu thành viên...';
+          }
           const labelIds = Array.from(el.querySelectorAll('input[name="cm-lab"]:checked')).map((i) => Number(i.value));
           const byRaw = el.querySelector('#cm-by').value.trim();
           try {
@@ -523,6 +549,8 @@ export async function renderClubInfoView(container, ctx) {
               gender: el.querySelector('#cm-gender').value,
               birth_year: byRaw ? Number(byRaw) : null,
               department: el.querySelector('#cm-dept').value.trim(),
+              email: el.querySelector('#cm-email').value.trim().toLowerCase(),
+              pin,
               avatar_id: el.querySelector('#cm-avatar').value,
               label_ids: labelIds,
               can_self_edit: el.querySelector('#cm-selfedit').checked,
@@ -533,6 +561,11 @@ export async function renderClubInfoView(container, ctx) {
             renderClubInfoView(container, ctx);
           } catch (err) {
             showToast(err.message, 'error');
+            submitting = false;
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Lưu thành viên vào CLB';
+            }
           }
         });
       },

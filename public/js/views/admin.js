@@ -921,12 +921,20 @@ function openMemberModal(member, labels, reload) {
             ? `<label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="m-active" ${member.is_active ? 'checked' : ''} /> Hồ sơ đang hoạt động</label>`
             : ''
         }
-        <button type="submit" class="btn btn-primary btn-block">${isEdit ? 'Lưu thay đổi' : 'Thêm thành viên'}</button>
+        <button type="submit" class="btn btn-primary btn-block" id="btn-submit-member-modal">${isEdit ? 'Lưu thay đổi' : 'Thêm thành viên'}</button>
       </form>
     `,
     onMount(el, close) {
+      let submitting = false;
       el.querySelector('#member-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (submitting) return;
+        const submitBtn = el.querySelector('#btn-submit-member-modal');
+        submitting = true;
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Đang lưu...';
+        }
         const selectedLabels = Array.from(el.querySelectorAll('input[name="m-label"]:checked')).map((i) =>
           Number(i.value)
         );
@@ -955,6 +963,11 @@ function openMemberModal(member, labels, reload) {
           reload();
         } catch (err) {
           showToast(err.message, 'error');
+          submitting = false;
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = isEdit ? 'Lưu thay đổi' : 'Thêm thành viên';
+          }
         }
       });
     },
