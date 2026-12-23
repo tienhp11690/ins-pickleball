@@ -88,6 +88,7 @@ class ApiRouter {
     r.get('/admin/members', _handleAdminListMembers);
     r.post('/admin/members', _handleAdminCreateMember);
     r.put('/admin/members/<id>', _handleAdminUpdateMember);
+    r.delete('/admin/members/<id>', _handleAdminDeleteMember);
     r.post('/admin/members/<id>/reset-pin', _handleAdminResetMemberPin);
 
     r.get('/admin/profile-edit-requests', _handleAdminListProfileEditRequests);
@@ -1838,6 +1839,45 @@ class ApiRouter {
     });
 
     return jsonOk({'message': 'Đã cập nhật thông tin thành viên "$fullName".'});
+  }
+
+  Future<Response> _handleAdminDeleteMember(Request req, String idStr) async {
+    final admin = _requireAdmin(req);
+    final id = int.tryParse(idStr);
+    if (id == null) throw ApiError(400, 'Mã thành viên không hợp lệ.');
+    if (id == admin.memberId) {
+      throw ApiError(400, 'Không thể tự xóa chính tài khoản Admin đang đăng nhập.');
+    }
+
+    final rows = appDb.db.select('SELECT id, full_name, email, role, is_active FROM members WHERE id = ?', [id]);
+    if (rows.isEmpty) throw ApiError(404, 'Không tìm thấy thành viên cần xóa.');
+    final target = rows.first;
+    final fullName = target['full_name'] as String;
+
+    if (target['role'] == 'admin' && target['is_active'] == 1) {
+      final adminCount = appDb.db
+          .select("SELECT COUNT(*) AS c FROM members WHERE role = 'admin' AND is_active = 1")
+          .first['c'] as int;
+      if (adminCount <= 1) {
+        throw ApiError(400, 'Không thể xóa Admin cuối cùng của câu lạc bộ.');
+      }
+    }
+
+    appDb.inTransaction(() {
+      authService.revokeAllSessionsForMember(id);
+      appDb.db.execute('DELETE FROM members WHERE id = ?', [id]);
+      appDb.logAudit(
+        actorMemberId: admin.memberId,
+        actorName: admin.fullName,
+        action: 'admin.member_deleted',
+        targetType: 'member',
+        targetId: '$id',
+        details: {'full_name': fullName, 'email': target['email'] ?? ''},
+        ipAddress: extractClientIp(req),
+      );
+    });
+
+    return jsonOk({'message': 'Đã xóa thành viên "$fullName" khỏi câu lạc bộ.'});
   }
 
   Future<Response> _handleAdminResetMemberPin(Request req, String idStr) async {

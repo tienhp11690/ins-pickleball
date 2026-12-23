@@ -84,7 +84,7 @@ export async function renderAdminView(container, ctx, initialTab = 'overview') {
     else if (tab === 'venues') await renderVenuesTab(body, reload);
     else if (tab === 'schedules') await renderSchedulesTab(body, reload);
     else if (tab === 'events') await renderEventsTab(body, ctx, reload);
-    else if (tab === 'members') await renderMembersTab(body, reload);
+    else if (tab === 'members') await renderMembersTab(body, reload, state.me?.id);
     else if (tab === 'guests') await renderGuestLogsTab(body, reload);
     else if (tab === 'finance') await renderFinanceAdminTab(body, reload);
     else if (tab === 'audit') await renderAuditTab(body);
@@ -494,7 +494,7 @@ async function renderEventsTab(body, ctx, reload) {
   });
 }
 
-async function renderMembersTab(body, reload) {
+async function renderMembersTab(body, reload, currentAdminId = null) {
   const [memRes, labRes, reqRes] = await Promise.all([
     api.get('/admin/members'),
     api.get('/admin/labels'),
@@ -616,6 +616,11 @@ async function renderMembersTab(body, reload) {
                   <button class="btn btn-sky btn-xs" data-view-member="${m.id}">👁️ Xem</button>
                   <button class="btn btn-outline btn-xs" data-edit-member="${m.id}">Sửa thông tin</button>
                   <button class="btn btn-soft btn-xs" data-reset-pin="${m.id}">Đặt lại PIN</button>
+                  ${
+                    m.id !== currentAdminId
+                      ? `<button class="btn btn-danger btn-xs" data-delete-member="${m.id}">Xóa</button>`
+                      : ''
+                  }
                 </div>
               </div>
             `
@@ -748,6 +753,49 @@ async function renderMembersTab(body, reload) {
                 reload();
               } catch (err) {
                 showToast(err.message, 'error');
+              }
+            });
+          },
+        });
+      });
+    });
+
+    body.querySelectorAll('[data-delete-member]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = members.find((x) => x.id === Number(btn.dataset.deleteMember));
+        if (!m) return;
+        openModal({
+          title: `Xóa thành viên • ${m.full_name}`,
+          bodyHtml: `
+            <div class="callout callout-warn mb-12 text-sm">
+              <span>⚠️</span>
+              <div>
+                Bạn sắp xóa vĩnh viễn hồ sơ <strong>${esc(m.full_name)}</strong> (ID #${m.id}${m.nickname ? ` • Nickname: ${esc(m.nickname)}` : ''}${m.email ? ` • ${esc(m.email)}` : ''}) khỏi danh sách thành viên CLB.
+              </div>
+            </div>
+            <p class="text-xs text-muted mb-16">
+              Mã PIN, nhãn phân loại và các lượt đăng ký sân / khoản chưa nộp gắn với hồ sơ này sẽ được gỡ bỏ. Các giao dịch quỹ đã xác nhận trước đó vẫn được giữ nguyên trong tổng kết thu chi.
+            </p>
+            <div class="btn-row" style="justify-content:flex-end">
+              <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-del-member">Hủy</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-confirm-del-member">🗑️ Xác nhận xóa thành viên</button>
+            </div>
+          `,
+          onMount(el, close) {
+            el.querySelector('#btn-cancel-del-member')?.addEventListener('click', close);
+            el.querySelector('#btn-confirm-del-member')?.addEventListener('click', async () => {
+              const confirmBtn = el.querySelector('#btn-confirm-del-member');
+              confirmBtn.disabled = true;
+              confirmBtn.textContent = 'Đang xóa...';
+              try {
+                const r = await api.del(`/admin/members/${m.id}`);
+                showToast(r.message || 'Đã xóa thành viên.', 'success');
+                close();
+                reload();
+              } catch (err) {
+                showToast(err.message, 'error');
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = '🗑️ Xác nhận xóa thành viên';
               }
             });
           },

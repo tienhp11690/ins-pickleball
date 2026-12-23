@@ -1630,6 +1630,38 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
       await writeAudit(sb, admin, 'admin.member_updated', 'member', id, { pin_updated: Boolean(pin) });
       return { message: `Đã cập nhật thành viên "${body.full_name}"${pin ? ' và mã PIN mới' : ''}.` };
     }
+    if (amMatch && method === 'DELETE') {
+      const id = Number(amMatch[1]);
+      if (id === admin.id) {
+        throw apiErr(400, 'Không thể tự xóa chính tài khoản Admin đang đăng nhập.');
+      }
+      const { data: target, error: findErr } = await sb
+        .from('members')
+        .select('id, full_name, email, role, is_active')
+        .eq('id', id)
+        .maybeSingle();
+      throwIfSbError(findErr);
+      if (!target) throw apiErr(404, 'Không tìm thấy thành viên cần xóa.');
+
+      if (target.role === 'admin' && target.is_active) {
+        const { count } = await sb
+          .from('members')
+          .select('id', { count: 'exact', head: true })
+          .eq('role', 'admin')
+          .eq('is_active', true);
+        if ((count || 0) <= 1) {
+          throw apiErr(400, 'Không thể xóa Admin cuối cùng của câu lạc bộ.');
+        }
+      }
+
+      const { error: delErr } = await sb.from('members').delete().eq('id', id);
+      throwIfSbError(delErr, 'Không thể xóa thành viên này.');
+      await writeAudit(sb, admin, 'admin.member_deleted', 'member', id, {
+        full_name: target.full_name,
+        email: target.email || '',
+      });
+      return { message: `Đã xóa thành viên "${target.full_name}" khỏi câu lạc bộ.` };
+    }
     const rpMatch = path.match(/^\/admin\/members\/(\d+)\/reset-pin$/);
     if (rpMatch && method === 'POST') {
       const id = Number(rpMatch[1]);

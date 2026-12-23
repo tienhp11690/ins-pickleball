@@ -89,6 +89,11 @@ export async function renderClubInfoView(container, ctx) {
               <button type="button" class="btn btn-court btn-sm" id="club-go-finance">
                 ${ICONS.wallet} Quỹ CLB
               </button>
+              ${
+                isAdmin
+                  ? `<button type="button" class="btn btn-outline btn-sm" id="club-edit-info">✏️ Sửa tên CLB</button>`
+                  : ''
+              }
             </div>
           </div>
 
@@ -323,6 +328,62 @@ export async function renderClubInfoView(container, ctx) {
   document.getElementById('club-go-finance')?.addEventListener('click', () => navigate('#/finance'));
   document.getElementById('club-adm-members')?.addEventListener('click', () => navigate('#/admin?tab=members'));
   document.getElementById('club-adm-edit-reqs')?.addEventListener('click', () => navigate('#/admin?tab=members'));
+
+  // Admin: Quick edit Club Name, Organization & Tagline
+  document.getElementById('club-edit-info')?.addEventListener('click', () => {
+    openModal({
+      title: 'Chỉnh sửa tên & thông tin Câu lạc bộ',
+      bodyHtml: `
+        <form id="club-edit-info-form" class="form-grid">
+          <div class="field">
+            <label for="cei-group">Tên câu lạc bộ *</label>
+            <input class="input" id="cei-group" value="${esc(club.group_name || '')}" maxlength="120" required />
+          </div>
+          <div class="field">
+            <label for="cei-org">Đơn vị / Bộ phận</label>
+            <input class="input" id="cei-org" value="${esc(club.organization_name || '')}" maxlength="160" />
+          </div>
+          <div class="field">
+            <label for="cei-welcome">Lời chào / Khẩu hiệu CLB</label>
+            <input class="input" id="cei-welcome" value="${esc(club.welcome_message || '')}" maxlength="240" />
+          </div>
+          <div class="btn-row" style="justify-content:flex-end">
+            <button type="button" class="btn btn-outline btn-sm" id="cei-cancel">Hủy</button>
+            <button type="submit" class="btn btn-court btn-sm" id="cei-save">Lưu thông tin CLB</button>
+          </div>
+        </form>
+      `,
+      onMount(el, close) {
+        el.querySelector('#cei-cancel')?.addEventListener('click', close);
+        el.querySelector('#club-edit-info-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const saveBtn = el.querySelector('#cei-save');
+          const groupNameVal = el.querySelector('#cei-group').value.trim();
+          if (!groupNameVal) {
+            showToast('Tên câu lạc bộ không được để trống.', 'error');
+            return;
+          }
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Đang lưu...';
+          try {
+            const r = await api.put('/admin/settings', {
+              group_name: groupNameVal,
+              organization_name: el.querySelector('#cei-org').value.trim(),
+              welcome_message: el.querySelector('#cei-welcome').value.trim(),
+            });
+            showToast(r.message || 'Đã cập nhật tên câu lạc bộ!', 'success');
+            close();
+            await refreshBootstrap();
+            await renderClubInfoView(container, ctx);
+          } catch (err) {
+            showToast(err.message, 'error');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Lưu thông tin CLB';
+          }
+        });
+      },
+    });
+  });
 
   // Clicking any member opens basic info preview (Nickname, Họ tên thật, Đơn vị, Năm sinh)
   container.querySelectorAll('[data-club-member]').forEach((el) => {

@@ -123,6 +123,7 @@ function renderChrome() {
   const isAdmin = me?.role === 'admin';
   const groupName = state.settings.group_name || state.auth?.group_name || 'CLB Pickleball Giải pháp Bảo hiểm';
   const orgName = state.settings.organization_name || state.auth?.organization_name || 'Bộ phận Giải pháp Bảo hiểm • Techcombank';
+  document.title = groupName;
   const isAuthScreen = path === '/login' || (!me && !isPublicInvitePath(path));
 
   const existingMain = document.getElementById('view-container');

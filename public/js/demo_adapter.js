@@ -920,6 +920,15 @@ export async function handleDemoRequest(method, rawPath, body, token) {
       saveDemoDb(db);
       return { message: 'Đã cập nhật thành viên (Demo).' };
     }
+    if (amMatch && method === 'DELETE') {
+      const id = Number(amMatch[1]);
+      if (id === me.id) fail(400, 'Không thể tự xóa chính tài khoản Admin đang đăng nhập.');
+      const idx = db.members.findIndex((x) => x.id === id);
+      if (idx === -1) fail(404, 'Không tìm thấy thành viên cần xóa.');
+      const [removed] = db.members.splice(idx, 1);
+      saveDemoDb(db);
+      return { message: `Đã xóa thành viên "${removed.full_name}" (Demo).` };
+    }
     const rpMatch = path.match(/^\/admin\/members\/(\d+)\/reset-pin$/);
     if (rpMatch && method === 'POST') {
       const m = db.members.find((x) => x.id === Number(rpMatch[1]));
