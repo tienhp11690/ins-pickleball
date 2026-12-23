@@ -124,7 +124,19 @@ export function renderGameCourtLobby({
   const pct = Math.min(100, Math.round((total / max) * 100));
   const barMood = ev.is_full ? 'full' : pct >= 75 ? 'almost' : '';
 
-  const isToday = ev.event_date === todayIso();
+  const todayStr = todayIso();
+  const isToday = ev.event_date === todayStr;
+  const daysUntil = (() => {
+    if (!ev.event_date) return 0;
+    const a = new Date(`${todayStr}T00:00:00`);
+    const b = new Date(`${ev.event_date}T00:00:00`);
+    return Math.round((b - a) / 86400000);
+  })();
+  const arenaTagLabel = isToday
+    ? '⚡ KÈO HÔM NAY'
+    : daysUntil > 7
+    ? `📅 LỊCH SẮP TỚI • CÒN ${daysUntil} NGÀY`
+    : '🔥 KÈO TUẦN NÀY';
   const canJoin = ev.status === 'open' && !ev.is_full;
 
   // Show up to 12 character slots right on the court (players + open glowing "+" spots!)
@@ -147,7 +159,7 @@ export function renderGameCourtLobby({
         <!-- Match Top HUD -->
         <div class="arena-top-row">
           <span class="arena-pill-tag">
-            ${isToday ? '⚡ KÈO HÔM NAY' : '🔥 KÈO TUẦN NÀY'}
+            ${arenaTagLabel}
           </span>
           <div class="btn-row" style="gap:6px">
             ${renderEventStatusBadge(ev)}

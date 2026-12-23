@@ -40,7 +40,10 @@ class ScheduleService {
         if (globalEffective.isAfter(startDate)) {
           startDate = globalEffective;
         }
-        final endDate = today.add(Duration(days: weeksAhead * 7));
+        final effectiveWeeks = weeksAhead < 1 ? 1 : weeksAhead;
+        final rollingEnd = today.add(Duration(days: effectiveWeeks * 7));
+        final futureScheduleEnd = startDate.add(Duration(days: effectiveWeeks * 7 - 1));
+        final endDate = rollingEnd.isAfter(futureScheduleEnd) ? rollingEnd : futureScheduleEnd;
 
         // Find first matching day_of_week >= startDate
         var delta = dayOfWeek - startDate.weekday;
