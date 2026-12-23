@@ -614,12 +614,10 @@ async function getEventDetailFormatted(sb, eventId, currentMemberId) {
   return hydrateEventObject(ev, venue, regs, memberById, labelsByMember, currentMemberId);
 }
 
-async function getFinanceSummaryFormatted(sb, { fromDate, toDate, memberId } = {}) {
-  let q = sb.from('transactions').select('type, amount, status, transaction_date, member_id');
-  if (fromDate) q = q.gte('transaction_date', fromDate);
-  if (toDate) q = q.lte('transaction_date', toDate);
-  if (memberId) q = q.eq('member_id', Number(memberId));
-  const { data: txs, error } = await q;
+async function getFinanceSummaryFormatted(sb, { fromDate, toDate, memberId, includeDetails = false } = {}) {
+  const { data: allTxs, error } = await sb
+    .from('transactions')
+    .select('type, amount, status, transaction_date, member_id');
   throwIfSbError(error);
 
   let inc = 0;
@@ -628,29 +626,126 @@ async function getFinanceSummaryFormatted(sb, { fromDate, toDate, memberId } = {
   let pendingCount = 0;
   let personalExp = 0;
   let personalCount = 0;
+  let selfReportedExp = 0;
 
-  for (const t of txs || []) {
+  let filteredInc = 0;
+  let filteredExp = 0;
+  let filteredPersonalUnconfirmed = 0;
+
+  const perMember = new Map();
+  const filterMemberId = memberId ? Number(memberId) : null;
+
+  for (const t of allTxs || []) {
     const a = Number(t.amount);
     if (t.type === 'fund_income' && t.status === 'confirmed') inc += a;
     if (t.type === 'fund_expense' && t.status === 'confirmed') exp += a;
-    if (t.type === 'fund_income' && t.status === 'pending') {
-      pendingInc += a;
+    if (t.status === 'pending') {
       pendingCount++;
+      if (t.type === 'fund_income') pendingInc += a;
+    }
+    if (t.type === 'personal_expense' && t.status === 'self_reported') {
+      selfReportedExp += a;
     }
     if (t.type === 'personal_expense' && ['self_reported', 'pending', 'confirmed'].includes(t.status)) {
       personalExp += a;
       personalCount++;
     }
+
+    const inDateRange =
+      (!fromDate || t.transaction_date >= fromDate) &&
+      (!toDate || t.transaction_date <= toDate);
+
+    if (inDateRange && (!filterMemberId || t.member_id === filterMemberId)) {
+      if (t.type === 'fund_income' && t.status === 'confirmed') filteredInc += a;
+      if (t.type === 'fund_expense' && t.status === 'confirmed') filteredExp += a;
+      if (t.type === 'personal_expense' && ['self_reported', 'pending'].includes(t.status)) {
+        filteredPersonalUnconfirmed += a;
+      }
+    }
+
+    if (includeDetails && inDateRange && t.member_id != null) {
+      if (!perMember.has(t.member_id)) {
+        perMember.set(t.member_id, {
+          confirmed_income: 0,
+          pending_income: 0,
+          confirmed_expense: 0,
+          personal_self_reported: 0,
+        });
+      }
+      const agg = perMember.get(t.member_id);
+      if (t.type === 'fund_income' && t.status === 'confirmed') agg.confirmed_income += a;
+      if (t.type === 'fund_income' && t.status === 'pending') agg.pending_income += a;
+      if (t.type === 'fund_expense' && t.status === 'confirmed') agg.confirmed_expense += a;
+      if (t.type === 'personal_expense' && ['self_reported', 'pending'].includes(t.status)) {
+        agg.personal_self_reported += a;
+      }
+    }
   }
 
-  return {
+  const base = {
     official_total_income: inc,
     official_total_expense: exp,
     official_balance: inc - exp,
+    pending_count: pendingCount,
+    pending_income: pendingInc,
+    self_reported_expense: selfReportedExp,
     pending_income_total: pendingInc,
     pending_income_count: pendingCount,
     personal_expense_total: personalExp,
     personal_expense_count: personalCount,
+    filtered: {
+      total_income: filteredInc,
+      total_expense: filteredExp,
+      net: filteredInc - filteredExp,
+      personal_expense_unconfirmed: filteredPersonalUnconfirmed,
+    },
+  };
+
+  if (!includeDetails) return base;
+
+  const [settings, { data: activeMembers, error: mErr }, { labelsByMember }] = await Promise.all([
+    getSettingsMap(sb),
+    sb.from('members').select('id, full_name, avatar_id').eq('is_active', true),
+    fetchLabelsWithCounts(sb),
+  ]);
+  throwIfSbError(mErr);
+
+  const qrUrl = await getSignedStorageUrl(sb, settings.qr_path);
+
+  const memberTotals = (activeMembers || [])
+    .map((m) => {
+      const agg = perMember.get(m.id) || {
+        confirmed_income: 0,
+        pending_income: 0,
+        confirmed_expense: 0,
+        personal_self_reported: 0,
+      };
+      return {
+        member_id: m.id,
+        full_name: m.full_name,
+        avatar_id: m.avatar_id || 'duck-paddle',
+        labels: labelsByMember.get(m.id) || [],
+        confirmed_income: agg.confirmed_income,
+        pending_income: agg.pending_income,
+        confirmed_expense: agg.confirmed_expense,
+        personal_self_reported: agg.personal_self_reported,
+      };
+    })
+    .sort((a, b) => {
+      if (b.confirmed_income !== a.confirmed_income) return b.confirmed_income - a.confirmed_income;
+      return a.full_name.localeCompare(b.full_name, 'vi');
+    });
+
+  return {
+    ...base,
+    bank: {
+      bank_name: settings.bank_name || '',
+      account_number: settings.bank_account_number || '',
+      account_holder: settings.bank_account_holder || '',
+      transfer_note_template: settings.transfer_note_template || '',
+      qr_url: qrUrl,
+    },
+    member_totals: memberTotals,
   };
 }
 
@@ -1065,6 +1160,7 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
       fromDate: params.get('from'),
       toDate: params.get('to'),
       memberId: params.get('member_id'),
+      includeDetails: true,
     });
   }
 
@@ -1094,6 +1190,7 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
     const result = await Promise.all(
       (txs || []).map(async (t) => {
         const m = t.member_id ? mById.get(t.member_id) : null;
+        const creator = t.created_by_member_id ? mById.get(t.created_by_member_id) : null;
         const rev = t.reviewed_by_member_id ? mById.get(t.reviewed_by_member_id) : null;
         const canSeeReceipt =
           Boolean(t.receipt_path) &&
@@ -1102,8 +1199,10 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
         return {
           ...t,
           amount: Number(t.amount),
-          member_name: m?.full_name || null,
+          member_name: m?.full_name || 'Quỹ chung CLB',
+          member_avatar: m?.avatar_id || 'duck-paddle',
           member_avatar_id: m?.avatar_id || null,
+          created_by_name: creator?.full_name || 'Hệ thống',
           reviewed_by_name: rev?.full_name || null,
           has_receipt: Boolean(t.receipt_path),
           can_view_receipt: canSeeReceipt,
