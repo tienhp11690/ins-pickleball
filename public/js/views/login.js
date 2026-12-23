@@ -80,8 +80,11 @@ export async function renderLoginView(container, ctx) {
             !isConfigured
               ? `
                 <div class="callout callout-warn mb-12 text-sm">
-                  <strong>Supabase Auth chưa được cấu hình.</strong>
-                  Vui lòng kiểm tra <code>SUPABASE_URL</code> và <code>SUPABASE_PUBLISHABLE_KEY</code>.
+                  <span>⚠️</span>
+                  <div>
+                    <strong>Supabase Auth chưa được cấu hình.</strong>
+                    Vui lòng kiểm tra <code>SUPABASE_URL</code> và <code>SUPABASE_PUBLISHABLE_KEY</code>.
+                  </div>
                 </div>
               `
               : `
@@ -142,7 +145,8 @@ export async function renderLoginView(container, ctx) {
                                 `
                                 : `
                                   <div class="callout callout-warn text-xs mb-12">
-                                    🔒 Hồ sơ <strong>${esc(selectedProfile.full_name)}</strong> chưa được Admin cấp mã PIN. Vui lòng liên hệ Admin CLB để thiết lập PIN cho hồ sơ của bạn.
+                                    <span>🔒</span>
+                                    <div>Hồ sơ <strong>${esc(selectedProfile.full_name)}</strong> chưa được Admin cấp mã PIN. Vui lòng liên hệ Admin CLB để thiết lập PIN cho hồ sơ của bạn.</div>
                                   </div>
                                 `
                             }
@@ -155,7 +159,7 @@ export async function renderLoginView(container, ctx) {
                               loadingProfiles
                                 ? `<div class="text-center text-sm text-muted" style="padding:18px 0">Đang tải danh sách thành viên CLB...</div>`
                                 : profiles.length === 0
-                                  ? `<div class="callout callout-info text-xs">Chưa có hồ sơ thành viên nào. Hãy chuyển sang tab <strong>Email + Mã PIN</strong> để đăng nhập.</div>`
+                                  ? `<div class="callout callout-info text-xs"><span>ℹ️</span><div>Chưa có hồ sơ thành viên nào. Hãy chuyển sang tab <strong>Email + Mã PIN</strong> để đăng nhập.</div></div>`
                                   : `
                                     ${
                                       profiles.length > 5

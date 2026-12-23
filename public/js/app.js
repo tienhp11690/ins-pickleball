@@ -4,6 +4,7 @@ import { resetDemoData } from './demo_adapter.js';
 import { ICONS, renderBrandLogoSvg } from './illustrations.js';
 import {
   consumePostLoginRoute,
+  getAuthConfig,
   getExistingSupabaseAccessToken,
   handleAuthCallbackIfPresent,
   initSupabaseAuth,
@@ -417,6 +418,9 @@ async function boot() {
 
   // In Serverless Supabase Direct Mode, process Magic Link callbacks BEFORE bootstrap!
   if (api.isSupabaseDirect) {
+    // Populate auth config immediately so a transient bootstrap error never falsely reports "not configured"
+    state.auth = { ...state.auth, ...getAuthConfig() };
+
     try {
       const cb = await handleAuthCallbackIfPresent();
       if (cb.handled) {
@@ -442,7 +446,9 @@ async function boot() {
     try {
       await refreshBootstrap();
     } catch (err) {
-      showToast(err.message || 'Không thể kết nối Supabase.', 'error');
+      const msg = err?.message || 'Không thể kết nối Supabase.';
+      state.authError = state.authError || msg;
+      showToast(msg, 'error');
     }
 
     if (unsubscribeSupabaseAuth) unsubscribeSupabaseAuth();

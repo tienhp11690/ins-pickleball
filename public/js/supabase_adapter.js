@@ -164,17 +164,18 @@ async function setSetting(sb, key, value) {
 }
 
 async function writeAudit(sb, actor, action, targetType = '', targetId = '', details = {}) {
-  await sb
-    .from('audit_logs')
-    .insert({
+  try {
+    await sb.from('audit_logs').insert({
       actor_member_id: actor?.id || null,
       actor_name: actor?.full_name || 'Hệ thống',
       action,
       target_type: targetType,
       target_id: String(targetId || ''),
       details_json: details,
-    })
-    .catch(() => {});
+    });
+  } catch {
+    // Non-fatal audit insert failure
+  }
 }
 
 async function fetchLabelsWithCounts(sb) {
@@ -561,7 +562,11 @@ function hydrateRpcInviteEvent(rawEv) {
 }
 
 async function listEventsFormatted(sb, scope, currentMemberId) {
-  await sb.rpc('generate_upcoming_events').catch(() => {});
+  try {
+    await sb.rpc('generate_upcoming_events');
+  } catch {
+    // Non-fatal schedule generation failure
+  }
   const today = todayIso();
   let evQ = sb.from('events').select('*');
   if (scope === 'past') {
@@ -733,7 +738,11 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
       };
     }
 
-    await sb.rpc('generate_upcoming_events').catch(() => {});
+    try {
+      await sb.rpc('generate_upcoming_events');
+    } catch {
+      // Non-fatal schedule generation failure
+    }
     const [settings, { labels }, { data: venues }, detail, fin] = await Promise.all([
       getSettingsMap(sb),
       fetchLabelsWithCounts(sb),
@@ -1193,7 +1202,11 @@ export async function handleSupabaseRequest(method, rawPath, body = null) {
     const admin = await requireAdminMember(sb);
 
     if (method === 'GET' && path === '/admin/overview') {
-      await sb.rpc('generate_upcoming_events').catch(() => {});
+      try {
+        await sb.rpc('generate_upcoming_events');
+      } catch {
+        // Non-fatal schedule generation failure
+      }
       const today = todayIso();
       const [
         { count: upcomingCount },
