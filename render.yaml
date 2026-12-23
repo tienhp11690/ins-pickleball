@@ -1,0 +1,20 @@
+# Render.com blueprint — không cần dịch vụ DB riêng, dùng SQLite trên Persistent Disk.
+services:
+  - type: web
+    name: tcb-insurance-pickleball
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 8080
+      - key: DATA_DIR
+        value: /data
+      - key: ADMIN_INIT_PIN
+        sync: false
+    disk:
+      name: pickleball-data
+      mountPath: /data
+      sizeGB: 1

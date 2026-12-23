@@ -1,0 +1,9 @@
+.dart_tool/
+build/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/uploads/
+data/backups/
+.env
+*.log

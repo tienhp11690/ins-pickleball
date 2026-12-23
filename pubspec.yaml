@@ -1,0 +1,20 @@
+name: tcb_pickleball
+description: Webapp quản lý hoạt động chơi Pickleball cho Bộ phận Giải pháp Bảo hiểm, Techcombank.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  crypto: ^3.0.6
+  http: ^1.2.2
+  path: ^1.9.1
+  shelf: ^1.4.2
+  shelf_router: ^1.1.4
+  shelf_static: ^1.1.3
+  sqlite3: ^3.3.0
+
+dev_dependencies:
+  lints: ^5.1.1
+  test: ^1.25.15

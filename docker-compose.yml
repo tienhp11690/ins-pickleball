@@ -1,0 +1,15 @@
+services:
+  pickleball:
+    build: .
+    container_name: tcb-pickleball
+    ports:
+      - "8080:8080"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8080"
+      DATA_DIR: "/data"
+      # Đặt mã PIN khởi tạo riêng trước khi chạy lần đầu (4-6 chữ số):
+      # ADMIN_INIT_PIN: "135790"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
