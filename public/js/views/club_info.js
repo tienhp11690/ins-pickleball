@@ -56,38 +56,59 @@ export async function renderClubInfoView(container, ctx) {
 
   container.innerHTML = `
     <div class="club-poster-wrap">
-      <!-- 1. Poster Cover Banner -->
-      <section class="club-poster-cover">
-        ${coverSrc ? `<img class="club-cover-photo" src="${esc(coverSrc)}" alt="Ảnh bìa ${esc(club.group_name)}" />` : renderGameCourtBackdropSvg()}
-        <div class="club-cover-scrim">
-          <div class="club-poster-top-bar">
-            <button type="button" class="btn btn-xs" style="background:rgba(255,255,255,0.92);color:var(--ink)" id="club-back-current">
-              ${ICONS.arrowLeft} Kèo tuần này
-            </button>
-            <div class="btn-row" style="gap:6px">
-              <button type="button" class="btn btn-xs" style="background:rgba(255,255,255,0.92);color:var(--court-deeper)" id="club-go-finance">
-                ${ICONS.wallet} Quỹ CLB
-              </button>
+      <!-- 1. Facebook Group Style Cover + Info Card -->
+      <section class="club-fb-header">
+        <div class="club-fb-cover ${coverSrc ? 'has-photo' : ''}" id="club-cover-frame" ${coverSrc ? 'role="button" tabindex="0" title="Bấm để xem ảnh bìa kích thước đầy đủ"' : ''}>
+          ${
+            coverSrc
+              ? `<img class="club-fb-cover-img" src="${esc(coverSrc)}" alt="Ảnh bìa ${esc(club.group_name)}" />`
+              : `<div class="club-fb-cover-default">${renderGameCourtBackdropSvg()}</div>`
+          }
+          ${
+            isAdmin
+              ? `<button type="button" class="club-fb-edit-cover-btn" id="club-change-cover">📷 Đổi ảnh bìa</button>`
+              : ''
+          }
+        </div>
+
+        <div class="club-fb-body">
+          <div class="club-fb-top">
+            <div class="club-fb-identity">
+              <h1 class="club-fb-title">${esc(club.group_name || 'CLB Pickleball Giải pháp Bảo hiểm')}</h1>
+              <div class="club-fb-org">${esc(club.organization_name || 'Bộ phận Giải pháp Bảo hiểm • Techcombank')}</div>
               ${
-                isAdmin
-                  ? `<button type="button" class="btn btn-xs" style="background:#facc15;color:#422006" id="club-change-cover">📷 Đổi ảnh bìa</button>`
+                club.welcome_message
+                  ? `<p class="club-fb-tagline">${esc(club.welcome_message)}</p>`
                   : ''
               }
             </div>
-          </div>
-
-          <div class="club-poster-hero-center">
-            <div class="club-ribbon-title">${esc(club.group_name || 'CLB PICKLEBALL GIẢI PHÁP BẢO HIỂM')}</div>
-            <div>
-              <span class="club-coral-banner">${esc(club.organization_name || 'BỘ PHẬN GIẢI PHÁP BẢO HIỂM • TECHCOMBANK')}</span>
+            <div class="club-fb-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="club-back-current">
+                ${ICONS.arrowLeft} Kèo tuần này
+              </button>
+              <button type="button" class="btn btn-court btn-sm" id="club-go-finance">
+                ${ICONS.wallet} Quỹ CLB
+              </button>
             </div>
-            <p class="club-poster-tagline">${esc(club.welcome_message || 'Cùng chơi • Cùng rèn luyện • Cùng tiến bộ!')}</p>
           </div>
 
-          <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap">
-            <span class="badge" style="background:rgba(255,255,255,0.92);color:var(--ink)">👥 ${members.length} thành viên</span>
-            <span class="badge" style="background:rgba(255,255,255,0.92);color:var(--court-deeper)">🏆 ${fixedMembers.length} Đánh cố định</span>
-            <span class="badge" style="background:rgba(255,255,255,0.92);color:#b45309">🎟️ ${dropInMembers.length} Xé vé</span>
+          <div class="club-fb-meta">
+            ${
+              members.length > 0
+                ? `<div class="club-fb-avatar-stack" aria-hidden="true">
+                     ${members
+                       .slice(0, 7)
+                       .map((m) => `<span class="club-fb-stack-item">${renderAvatar(m.avatar_id, 'avatar-xs')}</span>`)
+                       .join('')}
+                     ${members.length > 7 ? `<span class="club-fb-stack-more">+${members.length - 7}</span>` : ''}
+                   </div>`
+                : ''
+            }
+            <div class="club-fb-stats">
+              <span class="club-fb-stat-pill">👥 <strong>${members.length}</strong> thành viên</span>
+              <span class="club-fb-stat-pill fixed">🏆 <strong>${fixedMembers.length}</strong> Đánh cố định</span>
+              <span class="club-fb-stat-pill dropin">🎟️ <strong>${dropInMembers.length}</strong> Xé vé</span>
+            </div>
           </div>
         </div>
       </section>
@@ -311,8 +332,20 @@ export async function renderClubInfoView(container, ctx) {
     });
   });
 
+  // Clicking custom cover image opens full-size lightbox preview
+  if (coverSrc) {
+    document.getElementById('club-cover-frame')?.addEventListener('click', (e) => {
+      if (e.target.closest('#club-change-cover')) return;
+      openModal({
+        title: `Ảnh bìa • ${club.group_name || 'CLB Pickleball'}`,
+        bodyHtml: `<img src="${esc(coverSrc)}" alt="Ảnh bìa câu lạc bộ" style="width:100%;max-height:74vh;object-fit:contain;border-radius:12px;display:block;background:#0f172a" />`,
+      });
+    });
+  }
+
   // Admin: Upload Club Cover Image with Live Preview
-  document.getElementById('club-change-cover')?.addEventListener('click', () => {
+  document.getElementById('club-change-cover')?.addEventListener('click', (e) => {
+    e.stopPropagation();
     let payload = null;
     openModal({
       title: 'Cập nhật ảnh bìa Câu lạc bộ',

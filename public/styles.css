@@ -2381,77 +2381,188 @@ tr:last-child td { border-bottom: none; }
   gap: 16px;
 }
 
-.club-poster-cover {
-  position: relative;
-  border-radius: 26px;
+/* Facebook Group Style Club Header: Unobstructed Cover + Separate Info Body */
+.club-fb-header {
+  background: #ffffff;
+  border-radius: 22px;
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow);
   overflow: hidden;
-  border: 3px solid #ffffff;
-  box-shadow: 0 22px 46px -14px rgba(14, 116, 144, 0.32);
-  background: linear-gradient(135deg, #0ea5e9 0%, #0f9d68 58%, #16a34a 100%);
-  min-height: 240px;
 }
-.club-cover-photo {
+.club-fb-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  min-height: 185px;
+  max-height: 330px;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0f9d68 58%, #16a34a 100%);
+  overflow: hidden;
+}
+@media (min-width: 680px) {
+  .club-fb-cover {
+    aspect-ratio: 2.55 / 1;
+    min-height: 240px;
+    max-height: 360px;
+  }
+}
+.club-fb-cover.has-photo {
+  cursor: zoom-in;
+  background: #0f172a;
+}
+.club-fb-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.club-fb-cover-default {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
-.club-cover-scrim {
-  position: relative;
-  z-index: 2;
-  padding: 20px;
-  min-height: 240px;
+.club-fb-cover-default svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.club-fb-edit-cover-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.club-fb-edit-cover-btn:hover {
+  background: rgba(15, 23, 42, 0.88);
+  transform: translateY(-1px);
+}
+.club-fb-body {
+  padding: 18px 20px 16px;
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+.club-fb-top {
+  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  background: linear-gradient(180deg, rgba(12, 74, 110, 0.42) 0%, rgba(15, 23, 42, 0.25) 45%, rgba(6, 78, 59, 0.62) 100%);
+  flex-wrap: wrap;
 }
-.club-poster-top-bar {
+.club-fb-identity {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.club-fb-title {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.25;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+@media (min-width: 640px) {
+  .club-fb-title { font-size: 26px; }
+}
+.club-fb-org {
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--court-dark);
+}
+.club-fb-tagline {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+.club-fb-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+.club-fb-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.club-fb-avatar-stack {
+  display: flex;
+  align-items: center;
+}
+.club-fb-stack-item {
+  display: inline-flex;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  margin-left: -8px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+.club-fb-stack-item:first-child {
+  margin-left: 0;
+}
+.club-fb-stack-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  margin-left: -8px;
+  background: var(--bg-soft, #f1f5f9);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.club-fb-stats {
+  display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.club-poster-hero-center {
-  text-align: center;
-  padding: 6px 8px;
-}
-.club-ribbon-title {
-  display: inline-block;
-  background: #facc15;
-  color: #162420;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  padding: 6px 18px;
-  border-radius: 14px;
-  transform: rotate(-1.2deg);
-  box-shadow: 0 5px 0 rgba(161, 98, 7, 0.45), 0 10px 24px rgba(15, 23, 42, 0.22);
-}
-@media (min-width: 640px) {
-  .club-ribbon-title { font-size: 27px; }
-}
-.club-coral-banner {
-  display: inline-block;
-  margin-top: 10px;
-  background: linear-gradient(135deg, #ff5d3a, #e11d48);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  padding: 6px 16px;
+.club-fb-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
   border-radius: 999px;
-  box-shadow: 0 6px 16px rgba(225, 29, 72, 0.35);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink);
 }
-.club-poster-tagline {
-  margin: 8px 0 0;
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 700;
-  text-shadow: 0 1px 6px rgba(15, 23, 42, 0.5);
+.club-fb-stat-pill.fixed {
+  background: var(--court-soft);
+  border-color: var(--court-border);
+  color: var(--court-deeper);
+}
+.club-fb-stat-pill.dropin {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #b45309;
 }
 
 /* Practice Schedule Cards */
